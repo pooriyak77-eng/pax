@@ -1,0 +1,17 @@
+{
+  "name": "holding-kartabl",
+  "version": "1.4.0",
+  "description": "Holding workflow app",
+  "author": "Holding",
+  "main": "main.js",
+  "scripts": { "start": "electron .", "dist": "electron-builder --win --publish never" },
+  "devDependencies": { "electron": "33.4.11", "electron-builder": "25.1.8" },
+  "build": {
+    "appId": "com.holding.kartabl",
+    "productName": "Kartabl",
+    "files": ["index.html", "main.js", "preload.js"],
+    "win": { "target": ["nsis", "portable"] },
+    "nsis": { "artifactName": "Kartabl-Setup.exe" },
+    "portable": { "artifactName": "Kartabl-Portable.exe" }
+  }
+}
