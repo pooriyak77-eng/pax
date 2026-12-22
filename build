@@ -1,19 +1,26 @@
 name: Build Windows app
 on:
   push:
-    branches: [main]
   workflow_dispatch:
 jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt pyinstaller
-      - run: pyinstaller --onefile --name Mokatebat app.py
-      - uses: actions/upload-artifact@v4
+      - name: Install packages
+        run: pip install "flask>=3.0,<4" "waitress>=3.0,<4" pyinstaller
+      - name: Build exe
+        shell: bash
+        run: |
+          ls -R
+          for z in *.zip; do [ -f "$z" ] && unzip -o "$z" -d unzipped; done
+          APP=$(find . -name app.py | head -n 1)
+          if [ -z "$APP" ]; then echo "app.py not found - upload it to the repository"; exit 1; fi
+          pyinstaller --onefile --name Mokatebat --distpath dist "$APP"
+      - uses: actions/upload-artifact@v6
         with:
           name: Mokatebat-Windows
           path: dist/Mokatebat.exe
