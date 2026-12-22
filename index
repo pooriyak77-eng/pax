@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>کارتابل هلدینگ</title>
+<meta name="claude:search" content="کارتابل اداری فارسی برای ارجاع کار و تأیید مرحله‌ای مکاتبات بین بخش‌های یک هلدینگ. کاربر نقش را انتخاب می‌کند، نامه می‌سازد، تأیید، برگشت یا ارجاع می‌دهد. نمونهٔ اتوماسیون اداری.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700&display=swap">
+<style>
+:root{--bg:#eef2f3;--card:#fff;--ink:#17282f;--mute:#5b6d74;--line:#cbd6da;--acc:#0b6e72;--on:#fff;--warn:#a44a12;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101b20;--card:#182830;--ink:#e5eef0;--mute:#9db0b7;--line:#30444d;--acc:#55c2c2;--on:#082022;--warn:#f0a36b;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101b20;--card:#182830;--ink:#e5eef0;--mute:#9db0b7;--line:#30444d;--acc:#55c2c2;--on:#082022;--warn:#f0a36b;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.9 Vazirmatn,Tahoma,sans-serif}
+main{max-width:860px;margin:auto;padding:16px}
+h1{margin:0;font-size:24px}h2{font-size:17px;margin:20px 0 8px}
+select,input,textarea,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 10px;max-width:100%}
+input,textarea{width:100%;margin-bottom:8px}
+button{cursor:pointer}button.p{background:var(--acc);color:var(--on);border-color:var(--acc)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:10px}
+.m{color:var(--mute);font-size:13px}
+.step{padding:0 10px;border-bottom:4px solid var(--line);font-size:13px}
+.urg{border:2px solid var(--warn);border-inline-start-width:8px}
+.tag{background:var(--warn);color:var(--card);border-radius:4px;padding:0 8px;margin-inline-end:8px;font-size:13px}
+input[type=checkbox]{width:auto;margin:0}
+.done{border-color:var(--acc)}.now{border-color:var(--warn);font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<h1>کارتابل هلدینگ</h1>
+<div class="row"><label for="u">ورود به‌عنوان</label><select id="u"></select></div>
+<p class="m" id="perm"></p>
+<h2>منتظر اقدام شما</h2><div id="inbox"></div>
+<details class="box"><summary>نامهٔ جدید</summary>
+<input id="t" placeholder="موضوع نامه">
+<textarea id="b" rows="3" placeholder="متن نامه"></textarea>
+<div class="row"><label>ارجاع به <select id="to"><option value="">بدون ارجاع (مسیر تأیید)</option></select></label>
+<label class="row"><input type="checkbox" id="f">فوری</label></div>
+<div class="row"><input id="k" list="kl" placeholder="نوع موضوع (انتخاب یا تایپ کنید)" aria-label="نوع موضوع"><datalist id="kl"></datalist><button class="p" id="add">ارسال نامه</button></div>
+<p class="m" id="err" role="alert"></p>
+</details>
+<h2>سایر نامه‌های قابل مشاهده</h2><div id="all"></div>
+</main>
+<script>
+const D=['مجریان','طراحی','نظارت','مالی','هیئت مدیره'];
+const U=[];
+D.slice(0,4).forEach(d=>U.push({n:'کارشناس '+d,d,l:1},{n:'مدیر '+d,d,l:2}));
+U.push({n:'عضو هیئت مدیره',d:D[4],l:3},{n:'مدیرعامل',d:D[4],l:4});
+// مسیر تأیید هر نوع نامه: نام کاربرانی که به ترتیب تأیید می‌کنند
+const K={'صورت‌وضعیت پیمانکار':['مدیر مجریان','مدیر نظارت','مدیر مالی','مدیرعامل'],
+'نقشه و مدارک طراحی':['مدیر طراحی','مدیر نظارت','مدیرعامل'],
+'درخواست پرداخت':['مدیر مالی','مدیرعامل'],
+'مصوبهٔ هیئت مدیره':['عضو هیئت مدیره','مدیرعامل'],
+'مکاتبهٔ داخلی':['مدیر']};
+const $=id=>document.getElementById(id);
+let L=[],me=U[0];
+try{L=JSON.parse(localStorage.getItem('kartabl'))||[]}catch(e){}
+const save=()=>{try{localStorage.setItem('kartabl',JSON.stringify(L))}catch(e){}};
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+const holder=x=>x.status?null:(x.ref||x.path[x.i]);
+const log=(x,a,note)=>x.h.push(`${new Date().toLocaleString('fa-IR')}: ${me.n}، ${a}${note?' («'+note+'»)':''}`);
+function card(x){
+ const c=el('div','','box');
+ if(x.urgent){c.classList.add('urg');c.append(el('span','فوری','tag'))}
+ c.append(el('strong',x.t),el('div',`${x.kind}، فرستنده: ${x.from}`,'m'),el('div',x.b));
+ const s=el('div','','row');
+ x.path.forEach((p,i)=>s.append(el('span',p,'step '+(x.status==='تأیید نهایی'||i<x.i?'done':i===x.i&&!x.status?'now':''))));
+ c.append(s,el('div',x.status||'در انتظار '+holder(x),'m'));
+ const d=el('details');d.append(el('summary','گردش کار'));x.h.forEach(h=>d.append(el('div',h,'m')));c.append(d);
+ if(holder(x)===me.n){
+  const note=el('input');note.placeholder=x.ref?'نتیجهٔ بررسی':'پاراف یا دلیل';
+  const r=el('div','','row');
+  const btn=(label,fn,cls)=>{const b=el('button',label,cls);b.onclick=()=>{fn(note.value.trim());save();draw()};r.append(b)};
+  if(x.ref) btn('اعلام نتیجه',n=>{log(x,'نتیجهٔ ارجاع را اعلام کرد',n);x.ref=null},'p');
+  else{
+   btn('تأیید',n=>{log(x,'تأیید کرد',n);if(++x.i===x.path.length)x.status='تأیید نهایی'},'p');
+   btn('رد و بازگشت',n=>{log(x,'رد کرد',n);x.status='رد شد و به فرستنده برگشت'});
+   if(me.l>1){
+    const to=el('select');to.setAttribute('aria-label','ارجاع به');
+    U.filter(u=>u!==me&&(me.l>2||u.d===me.d)).forEach(u=>to.add(new Option(u.n)));
+    r.append(to);btn('ارجاع',n=>{x.ref=to.value;x.seen.push(to.value);log(x,'به '+to.value+' ارجاع داد',n)});
+   }
+  }
+  c.append(note,r);
+ }
+ return c;
+}
+function draw(){
+ $('perm').textContent=['تنظیم نامه و مشاهدهٔ مکاتبات مرتبط با خود','تأیید، ارجاع درون بخش و مشاهدهٔ مکاتبات بخش','تأیید، ارجاع به همه و مشاهدهٔ همهٔ مکاتبات','تأیید نهایی، ارجاع به همه و مشاهدهٔ همهٔ مکاتبات'][me.l-1];
+ const see=x=>me.l>2||[x.from,...x.path,...x.seen].includes(me.n)||(me.l===2&&x.d===me.d);
+ const mine=L.filter(x=>holder(x)===me.n),rest=L.filter(x=>see(x)&&holder(x)!==me.n);
+ const first=(a,b)=>!!b.urgent-!!a.urgent;mine.sort(first);rest.sort(first);
+ $('inbox').replaceChildren(...(mine.length?mine.map(card):[el('p','کاری در کارتابل شما نیست.','m')]));
+ $('all').replaceChildren(...(rest.length?rest.map(card):[el('p','از «نامهٔ جدید» اولین نامه را بفرستید.','m')]));
+}
+U.forEach((u,i)=>$('u').add(new Option(u.n,i)));
+U.forEach(u=>$('to').add(new Option(u.n)));
+Object.keys(K).forEach(k=>$('kl').append(new Option(k)));
+$('u').onchange=e=>{me=U[e.target.value];draw()};
+$('add').onclick=()=>{
+ const t=$('t').value.trim(),b=$('b').value.trim(),kind=$('k').value.trim();
+ if(!t||!b||!kind){$('err').textContent='موضوع، متن و نوع موضوع را بنویسید.';return}
+ const to=$('to').value;
+ if(to===me.n){$('err').textContent='نمی‌توانید نامه را به خودتان ارجاع دهید.';return}
+ const boss=me.d===D[4]?'مدیرعامل':'مدیر '+me.d;
+ const path=[...new Set((Object.hasOwn(K,kind)?K[kind]:['مدیر','مدیرعامل']).map(p=>p==='مدیر'?boss:p))];
+ const x={t,b,kind,path,from:me.n,d:me.d,i:0,seen:[],h:[]};
+ x.urgent=$('f').checked;
+ log(x,'نامه را ارسال کرد');
+ if(to){x.ref=to;x.seen.push(to);log(x,'به '+to+' ارجاع داد')}L.unshift(x);save();
+ $('t').value=$('b').value=$('k').value=$('to').value=$('err').textContent='';$('f').checked=false;draw();
+};
+draw();
+</script>
+</body>
+</html>
